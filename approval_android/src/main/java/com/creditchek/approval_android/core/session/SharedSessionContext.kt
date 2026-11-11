@@ -29,7 +29,13 @@ data class SharedSessionContext(
     val services: Services? = null,
 
     val environment: ApprovalEnv = ApprovalEnv.DEVELOPMENT,
+
+    // 6. Income form variant from the widget configuration: "short" or "long"
+    val incomeForm: String = "short",
 ) {
+    val isLongIncomeForm: Boolean
+        get() = incomeForm.equals("long", ignoreCase = true)
+
     val identityImage: String?
         get() = if (selectedIdType == "NIN") {
             ninDetails?.photo ?: bvnDetails?.photo

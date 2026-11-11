@@ -36,7 +36,8 @@ fun ApprovalCoordinator(
     val repository = remember { IdentityRepository() }
 
     var isInitializing by remember { mutableStateOf(true) }
-    var executionQueue by remember { mutableStateOf<List<ApprovalModule>>(emptyList()) }
+//    var executionQueue by remember { mutableStateOf<List<ApprovalModule>>(emptyList()) }
+    var executionQueue = listOf(ApprovalModule.INCOME, ApprovalModule.CREDIT)
     var currentModuleIndex by remember { mutableIntStateOf(0) }
     var themeConfig by remember { mutableStateOf(DynamicThemeConfig()) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -47,6 +48,7 @@ fun ApprovalCoordinator(
                 publicKey = config.publicKey,
                 sessionId = config.sessionId,
                 widgetId = config.widgetId
+
             )
         )
     }
@@ -118,7 +120,9 @@ fun ApprovalCoordinator(
                         executionQueue = ApprovalModule.fromOrderList(appConfig.order)
                         sharedSessionContext = sharedSessionContext.copy(
                             environment = env,
-                            widgetId = config.widgetId
+                            widgetId = config.widgetId,
+                            incomeForm = appConfig.incomeForm?.trim()?.lowercase()
+                                ?.takeIf { it.isNotEmpty() } ?: "short"
                         )
 
                         // 2. Validate Public Key

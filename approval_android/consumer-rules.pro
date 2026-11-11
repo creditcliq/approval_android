@@ -15,9 +15,13 @@
 -keep class com.creditchek.approval_android.features.identity.data.models.** { *; }
 -keepclassmembers enum com.creditchek.approval_android.features.identity.data.models.** { *; }
 -keepclassmembers enum com.creditchek.approval_android.core.session.** { *; }
+-keep class com.creditchek.approval_android.features.recova.data.models.** { *; }
+-keep class com.creditchek.approval_android.features.recova.data.RecovaProgress { *; }
 
 # ── 3. Retrofit 2 & API Interfaces ─────────────────────────────────────────
 -keep interface com.creditchek.approval_android.features.identity.data.IdentityApi { *; }
+-keep interface com.creditchek.approval_android.features.recova.data.RecovaApi { *; }
+-keepattributes Signature, InnerClasses, EnclosingMethod
 -dontwarn retrofit2.**
 -dontwarn okhttp3.**
 

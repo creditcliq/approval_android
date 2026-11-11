@@ -73,7 +73,11 @@ data class AppConfig(
     val services: List<String> = emptyList(),
 
     @SerializedName("status")
-    val status: String? = null
+    val status: String? = null,
+
+    /** Income form variant: "short" (default) or "long" (adds employment, loan and guarantor fields). */
+    @SerializedName("incomeForm")
+    val incomeForm: String? = null
 )
 
 data class AppInfo(
