@@ -49,7 +49,7 @@ afterEvaluate {
                 from(components["release"])
                 groupId = "com.github.creditcliq"
                 artifactId = "approval_android"
-                version = "1.0.7"
+                version = "1.0.8"
             }
         }
     }
