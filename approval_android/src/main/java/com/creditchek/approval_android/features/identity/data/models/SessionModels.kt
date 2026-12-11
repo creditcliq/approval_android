@@ -17,7 +17,12 @@ enum class Status {
 enum class Service {
     @SerializedName("bvn") BVN,
     @SerializedName("nin") NIN,
-    @SerializedName("liveness") LIVELINESS
+    @SerializedName("liveness") LIVELINESS,
+    // NOTE(review): the backend's widget-session doc only lists bvn, nin and liveness.
+    // Confirm it accepts these three module names, or the updates below are rejected (and ignored).
+    @SerializedName("credit") CREDIT,
+    @SerializedName("income") INCOME,
+    @SerializedName("recova") RECOVA
 }
 
 data class UpdateSessionRequest(

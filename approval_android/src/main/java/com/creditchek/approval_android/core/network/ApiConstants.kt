@@ -17,6 +17,24 @@ object ApiConstants {
     const val LIVENESS_HEALTH = "liveness/health"
     const val LIVENESS_VERIFY_CHALLENGE = "liveness/verify-challenge"
 
+    // Credit: GET credit/{product}?bvn=&sessionId=
+    const val CREDIT_REPORT = "credit"
+
+    // Income
+    const val INCOME_SUBMIT_BORROWER = "identity/widget/submit"
+    const val INCOME_PDF_UPLOAD = "income/pdf-upload"
+
+    // Public bank list. Always production, as in the web widget.
+    const val BANK_LIST_URL = "https://api.creditchek.africa/v1/digitalassets/bank/get-all"
+
+    // Recova
+    const val RECOVA_PRODUCTS = "recova/product"
+    const val RECOVA_CREATE_MANDATE = "recova/consent/create"
+    const val RECOVA_GET_MANDATE = "recova/consent/business/get-mandate"
+    const val RECOVA_BANK_LIST = "recova/micro-deposit/bank-list"
+    const val BANK_NAME_ENQUIRY = "recova/consent/account/bank-name-enquiry"
+    const val RECOVA_MICRO_DEPOSIT_MANDATE = "recova/micro-deposit/create/mandate"
+
     // Legal URLs
     const val PRIVACY_POLICY = "https://www.creditchek.africa/privacy-policy"
     const val TERMS_AND_CONDITIONS = "https://www.creditchek.africa/terms-of-use"
@@ -27,6 +45,7 @@ object ApiConstants {
     const val CONNECT_TIMEOUT_SECONDS = 15L
     const val READ_TIMEOUT_SECONDS = 60L
     const val WRITE_TIMEOUT_SECONDS = 20L
+    const val LONG_REQUEST_TIMEOUT_SECONDS = 120L // statement uploads, credit bureau pulls
 
     fun getBaseUrl(environment: ApprovalEnv): String {
         return when (environment) {

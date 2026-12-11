@@ -47,6 +47,7 @@ fun ApprovalCoordinator(
                 publicKey = config.publicKey,
                 sessionId = config.sessionId,
                 widgetId = config.widgetId
+
             )
         )
     }
@@ -118,7 +119,9 @@ fun ApprovalCoordinator(
                         executionQueue = ApprovalModule.fromOrderList(appConfig.order)
                         sharedSessionContext = sharedSessionContext.copy(
                             environment = env,
-                            widgetId = config.widgetId
+                            widgetId = config.widgetId,
+                            incomeForm = appConfig.incomeForm?.trim()?.lowercase()
+                                ?.takeIf { it.isNotEmpty() } ?: "short"
                         )
 
                         // 2. Validate Public Key

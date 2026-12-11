@@ -8,6 +8,9 @@ Add CreditChek identity verification to your Android app. With a few lines of co
 
 - verify their identity with a **BVN** or **NIN**
 - complete an **active face liveness** check, matched against their BVN or NIN photo
+- share a **bank statement** so you can check their income
+- share their **credit history** from a credit bureau
+- set up a **Recova direct debit mandate** on their bank account
 
 The SDK presents native verification screens built with Jetpack Compose and CameraX, returns instant callback results, and guides the customer seamlessly through the process.
 
@@ -111,7 +114,7 @@ In your module `app/build.gradle.kts`:
 
 ```kotlin
 dependencies {
-    implementation("com.github.creditcliq:approval_android:1.0.6")
+    implementation("com.github.creditcliq:approval_android:1.0.8")
 }
 ```
 
@@ -177,6 +180,8 @@ curl -X POST https://api.creditchek.africa/v1/auth/widget-session/create \
 > - If `services` contains both `"bvn"` and `"nin"`, the customer will be presented with a document selection screen to choose their preferred ID.
 > - If `services` contains only `"nin"`, the SDK opens directly to NIN verification.
 > - If `services` contains only `"bvn"`, the SDK opens directly to BVN verification.
+
+> **Income, Credit and Recova** are not session `services`. They run when they are switched on in your widget configuration on the CreditChek dashboard (see [Modules & Document Selection](#modules--document-selection)). The session still needs to be created as shown above.
 
 **Server Example** (Node.js / Express):
 
@@ -419,8 +424,14 @@ class MainActivity : ComponentActivity() {
 |---|---|---|
 | `IDENTITY` | Enters demographic details and verifies their **BVN** or **NIN**. | Their 11-digit BVN or NIN |
 | `LIVELINESS` | Follows interactive facial prompts (blink, smile, turn head) via the front camera. The capture is matched against their official BVN or NIN photo. | Front camera, adequate lighting |
+| `INCOME` | Agrees to share their bank statement, fills in their personal details, then uploads a PDF statement for their bank. The account name is looked up automatically once they enter a 10-digit account number. | A PDF bank statement, their bank and account number |
+| `CREDIT` | Agrees to share their credit history, confirms their personal details, then picks a country, a credit bureau and a report type. The SDK pulls the report and shows the result. | Their BVN (prefilled from `userData` or an earlier Identity step) |
+| `RECOVA` | Reviews a direct debit mandate with your business, adds the bank account to debit, and authorizes the mandate by transferring a small token amount (micro-deposit). | A Nigerian bank account and a banking app to make the transfer |
 
-- **Step Skipping**: If a step is already marked `completed` in the server session, the SDK automatically skips it.
+- **Which modules run**: The SDK reads the list of modules, and their order, from your widget configuration (`GET /auth/sdk-setup/{widgetId}`). Switch modules on and reorder them on the CreditChek dashboard. No code change or new app release is needed. Identity always runs before Liveness when both are on.
+- **Progress updates**: As the customer moves through Income, Credit and Recova, the SDK reports each one as `pending`, `completed` or `failed` to the widget session.
+
+- **Step Skipping**: If Identity (BVN or NIN) or Liveness is already marked `completed` in the server session, the SDK automatically skips it.
 - **Document Selection Screen**: If both BVN and NIN are configured on the session, the customer is prompted to select which document to verify with. The selection defaults to empty and the button remains disabled until a selection is made.
 
 ---

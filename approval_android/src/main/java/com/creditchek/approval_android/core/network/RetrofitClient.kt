@@ -11,7 +11,11 @@ import java.util.concurrent.TimeUnit
 
 object RetrofitClient {
 
-    private fun createOkHttpClient(isDebug: Boolean = true): OkHttpClient {
+    private fun createOkHttpClient(
+        isDebug: Boolean = true,
+        readTimeoutSeconds: Long = ApiConstants.READ_TIMEOUT_SECONDS,
+        writeTimeoutSeconds: Long = ApiConstants.WRITE_TIMEOUT_SECONDS
+    ): OkHttpClient {
         val loggingInterceptor = HttpLoggingInterceptor().apply {
             level = if (isDebug) {
                 HttpLoggingInterceptor.Level.BODY
@@ -22,8 +26,8 @@ object RetrofitClient {
 
         return OkHttpClient.Builder()
             .connectTimeout(ApiConstants.CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-            .readTimeout(ApiConstants.READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-            .writeTimeout(ApiConstants.WRITE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .readTimeout(readTimeoutSeconds, TimeUnit.SECONDS)
+            .writeTimeout(writeTimeoutSeconds, TimeUnit.SECONDS)
             .addInterceptor { chain ->
                 val original = chain.request()
                 val requestBuilder = original.newBuilder()
@@ -46,5 +50,20 @@ object RetrofitClient {
 
     fun <T> createService(serviceClass: Class<T>, environment: ApprovalEnv = ApprovalEnv.PRODUCTION): T {
         return createRetrofit(environment).create(serviceClass)
+    }
+
+    /** Same as [createService], with longer read/write timeouts for slow requests. */
+    fun <T> createService(serviceClass: Class<T>, environment: ApprovalEnv, timeoutSeconds: Long): T {
+        return Retrofit.Builder()
+            .baseUrl(ApiConstants.getBaseUrl(environment))
+            .client(
+                createOkHttpClient(
+                    readTimeoutSeconds = timeoutSeconds,
+                    writeTimeoutSeconds = timeoutSeconds
+                )
+            )
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(serviceClass)
     }
 }
