@@ -192,6 +192,7 @@ internal data class StatementUploadState(
     val otherBankName: String = "", // used outside Nigeria, where there's no bank list
     val accountNumber: String = "",
     val accountName: String = "",
+    val isAccountNameResolved: Boolean = false, // filled by the name enquiry; locked while true
     val password: String = "",
     val fileUri: Uri? = null,
     val fileName: String? = null

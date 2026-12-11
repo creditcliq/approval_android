@@ -1,6 +1,13 @@
 package com.creditchek.approval_android.features.income.presentation.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -93,6 +100,8 @@ internal fun UploadStatementScreen(
     banksError: String?,
     isUploading: Boolean,
     isDevelopment: Boolean,
+    isResolvingAccountName: Boolean = false,
+    accountNameError: String? = null,
     onRetryBanks: () -> Unit,
     onPickFile: () -> Unit,
     onBack: () -> Unit,
@@ -185,16 +194,41 @@ internal fun UploadStatementScreen(
                     )
                 }
 
+                // Account name comes from the backend name enquiry as soon as a bank is picked and the
+                // 10th digit is entered (see IncomeFlowNavigator). A found name is locked; if the lookup
+                // fails, or outside Nigeria, the customer types it (as on web: name="accName").
                 FormFieldCard(label = "Account Name") {
                     CardTextField(
                         value = state.accountName,
                         onValueChange = { update { copy(accountName = it) } },
-                        hint = "Account Name",
-                        enabled = editable,
-                        trailingIcon = Icons.Default.CheckCircle,
-                        trailingTint = if (state.accountName.isNotBlank()) ApprovalSuccess else ApprovalHint,
+                        hint = if (isResolvingAccountName) "Verifying account…" else "Account Name",
+                        enabled = editable && !isResolvingAccountName && !state.isAccountNameResolved,
+                        trailingContent = @Composable {
+                            if (isResolvingAccountName) {
+                                CircularProgressIndicator(
+                                    color = LocalApprovalThemeConfig.current.primaryColor,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = null,
+                                    tint = if (state.isAccountNameResolved) ApprovalSuccess else ApprovalHint,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        },
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words)
                     )
+                    if (accountNameError != null) {
+                        Text(
+                            text = accountNameError,
+                            fontSize = 12.sp,
+                            color = ApprovalDanger,
+                            modifier = Modifier.padding(top = 6.dp)
+                        )
+                    }
                 }
 
                 FormFieldCard(label = "Upload File") {
@@ -318,6 +352,10 @@ private fun AccountTypeTabs(
     }
 }
 
+/// "Choose Bank" field. Tapping it opens a bottom sheet with a search bar and the bank list
+/// (web: income/uploadStatement, #bankSearch + #bankOptions). Same behaviour as iOS: picking a
+/// bank closes the sheet and shows it in the field.
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BankPicker(
     banks: List<Bank>,
@@ -328,23 +366,128 @@ private fun BankPicker(
     onRetry: () -> Unit,
     onSelect: (Bank) -> Unit
 ) {
-    val theme = LocalApprovalThemeConfig.current
-    var query by remember { mutableStateOf("") }
-    val filtered = remember(banks, query) {
-        val q = query.trim()
-        if (q.isEmpty()) banks else banks.filter { it.name.orEmpty().contains(q, ignoreCase = true) }
-    }
+    var isSheetShown by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
 
     FormFieldCard(label = "Choose Bank") {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(ApprovalField)
+                .clickable(enabled = enabled) {
+                    focusManager.clearFocus()
+                    isSheetShown = true
+                }
+                .padding(horizontal = 12.dp)
+        ) {
+            if (selected != null) {
+                AsyncImage(
+                    model = selected.logo?.url,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(22.dp)
+                        .clip(CircleShape)
+                )
+                Spacer(modifier = Modifier.size(10.dp))
+                Text(
+                    text = selected.name.orEmpty(),
+                    fontSize = 14.sp,
+                    color = ApprovalTextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+            } else {
+                Icon(Icons.Default.Search, contentDescription = null, tint = ApprovalHint)
+                Spacer(modifier = Modifier.size(10.dp))
+                Text(
+                    text = "Search for your bank",
+                    fontSize = 14.sp,
+                    color = ApprovalHint,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, tint = ApprovalTextPrimary)
+        }
+    }
+
+    if (isSheetShown) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { isSheetShown = false },
+            sheetState = sheetState,
+            shape = RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp),
+            containerColor = Color.White
+        ) {
+            BankSearchSheet(
+                banks = banks,
+                selected = selected,
+                isLoading = isLoading,
+                error = error,
+                onRetry = onRetry,
+                onSelect = { bank ->
+                    onSelect(bank)
+                    isSheetShown = false
+                },
+                onClose = { isSheetShown = false }
+            )
+        }
+    }
+}
+
+/// Bottom sheet content: title + close, search bar, then the filtered bank list.
+@Composable
+private fun BankSearchSheet(
+    banks: List<Bank>,
+    selected: Bank?,
+    isLoading: Boolean,
+    error: String?,
+    onRetry: () -> Unit,
+    onSelect: (Bank) -> Unit,
+    onClose: () -> Unit
+) {
+    val theme = LocalApprovalThemeConfig.current
+    var query by remember { mutableStateOf("") }
+    val trimmed = query.trim()
+    // Same rule as web: case-insensitive "name contains query".
+    val filtered = remember(banks, trimmed) {
+        if (trimmed.isEmpty()) banks else banks.filter { it.name.orEmpty().contains(trimmed, ignoreCase = true) }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .fillMaxHeight(0.85f)
+            .padding(horizontal = 20.dp)
+            .navigationBarsPadding()
+            .imePadding()
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = "Choose Bank",
+                fontSize = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = ApprovalTextPrimary,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = onClose) {
+                Icon(Icons.Default.Close, contentDescription = "Close", tint = ApprovalTextSecondary)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
         CardTextField(
             value = query,
             onValueChange = { query = it },
             hint = "Search for your bank",
-            leadingIcon = Icons.Default.Search,
-            enabled = enabled
+            leadingIcon = Icons.Default.Search
         )
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
         when {
             isLoading -> Box(
@@ -372,8 +515,9 @@ private fun BankPicker(
                 }
             }
 
+            // Web shows "No options" when nothing matches.
             filtered.isEmpty() -> Text(
-                text = if (query.isBlank()) "No banks available" else "No banks match “${query.trim()}”",
+                text = if (trimmed.isEmpty()) "No options" else "No banks match “$trimmed”",
                 fontSize = 13.sp,
                 color = ApprovalTextSecondary,
                 textAlign = TextAlign.Center,
@@ -385,35 +529,22 @@ private fun BankPicker(
             else -> LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 220.dp)
+                    .weight(1f, fill = false)
                     .clip(RoundedCornerShape(8.dp))
                     .background(ApprovalField)
             ) {
                 items(filtered) { bank ->
-                    val isSelected = selected != null &&
-                        bank.code == selected.code && bank.name == selected.name
                     BankRow(
                         bank = bank,
-                        isSelected = isSelected,
-                        onClick = { if (enabled) onSelect(bank) }
+                        isSelected = selected != null &&
+                            bank.code == selected.code && bank.name == selected.name,
+                        onClick = { onSelect(bank) }
                     )
                 }
             }
         }
 
-        if (selected != null) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = buildAnnotatedString {
-                    append("Selected: ")
-                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = ApprovalTextPrimary)) {
-                        append(selected.name.orEmpty())
-                    }
-                },
-                fontSize = 12.sp,
-                color = ApprovalTextSecondary
-            )
-        }
+        Spacer(modifier = Modifier.height(16.dp))
     }
 }
 

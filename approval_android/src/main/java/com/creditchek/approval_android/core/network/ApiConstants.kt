@@ -23,6 +23,7 @@ object ApiConstants {
     // Income
     const val INCOME_SUBMIT_BORROWER = "identity/widget/submit"
     const val INCOME_PDF_UPLOAD = "income/pdf-upload"
+
     // Public bank list. Always production, as in the web widget.
     const val BANK_LIST_URL = "https://api.creditchek.africa/v1/digitalassets/bank/get-all"
 
@@ -31,6 +32,7 @@ object ApiConstants {
     const val RECOVA_CREATE_MANDATE = "recova/consent/create"
     const val RECOVA_GET_MANDATE = "recova/consent/business/get-mandate"
     const val RECOVA_BANK_LIST = "recova/micro-deposit/bank-list"
+    const val BANK_NAME_ENQUIRY = "recova/consent/account/bank-name-enquiry"
     const val RECOVA_MICRO_DEPOSIT_MANDATE = "recova/micro-deposit/create/mandate"
 
     // Legal URLs

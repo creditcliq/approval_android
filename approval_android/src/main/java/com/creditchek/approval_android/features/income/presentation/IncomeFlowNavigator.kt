@@ -27,6 +27,7 @@ import com.creditchek.approval_android.core.theme.DynamicThemeConfig
 import com.creditchek.approval_android.core.theme.LocalApprovalThemeConfig
 import com.creditchek.approval_android.features.income.data.IncomeRepository
 import com.creditchek.approval_android.features.income.data.models.Bank
+import com.creditchek.approval_android.features.income.data.models.NipBank
 import com.creditchek.approval_android.features.income.data.models.StatementUploadForm
 import com.creditchek.approval_android.features.income.data.models.StatementUploadOutcome
 import com.creditchek.approval_android.features.income.presentation.screens.IncomeIntroScreen
@@ -108,6 +109,11 @@ fun IncomeFlowNavigator(
     var banks by remember { mutableStateOf<List<Bank>>(emptyList()) }
     var isBanksLoading by remember { mutableStateOf(false) }
     var banksError by remember { mutableStateOf<String?>(null) }
+
+    // Account name lookup (bank code → NIP code → bank-name-enquiry), as on iOS.
+    var nipBanks by remember { mutableStateOf<List<NipBank>?>(null) }
+    var isResolvingAccountName by remember { mutableStateOf(false) }
+    var accountNameError by remember { mutableStateOf<String?>(null) }
 
     fun finishModule() = onComplete(SessionResult.Success(context.sessionId))
 
@@ -220,6 +226,51 @@ fun IncomeFlowNavigator(
     }
 
     // Load the Nigerian bank list the first time the upload screen opens.
+    // "bankCode|accountNumber" when a lookup can run (Nigeria, bank picked, 10 digits), else null.
+    // It changes the moment the 10th digit goes in, which starts the lookup below.
+    val nameLookupKey = uploadState.selectedBank?.code
+        ?.takeIf { personalInfo.isNigeria && it.isNotBlank() && uploadState.accountNumber.length == 10 }
+        ?.let { "$it|${uploadState.accountNumber}" }
+
+    // Backend flow: bank `code` → `nip_code` from recova/micro-deposit/bank-list →
+    // recova/consent/account/bank-name-enquiry. On failure the field stays open for typing.
+    // A new key cancels the previous lookup, so a stale result never lands.
+    LaunchedEffect(nameLookupKey) {
+        accountNameError = null
+        // The bank or account number changed: drop a name that belonged to the old pair.
+        if (uploadState.isAccountNameResolved) {
+            uploadState = uploadState.copy(accountName = "", isAccountNameResolved = false)
+        }
+        val key = nameLookupKey
+        if (key == null) {
+            isResolvingAccountName = false
+            return@LaunchedEffect
+        }
+        val bankCode = key.substringBefore('|')
+        val accountNumber = key.substringAfter('|')
+        isResolvingAccountName = true
+        try {
+            if (nipBanks == null) {
+                repository.getNipBanks(context.secretKey).onSuccess { nipBanks = it }
+            }
+            val nipCode = IncomeRepository.nipCodeFor(bankCode, nipBanks.orEmpty())
+            if (nipCode == null) {
+                accountNameError = "We couldn't verify this bank. Please enter the account name."
+                return@LaunchedEffect
+            }
+            repository.resolveAccountName(context.secretKey, nipCode, accountNumber)
+                .onSuccess { name ->
+                    uploadState = uploadState.copy(accountName = name, isAccountNameResolved = true)
+                }
+                .onFailure { error ->
+                    val reason = (error.message ?: "Name enquiry not available").trim().trimEnd('.')
+                    accountNameError = "$reason. Please enter the account name."
+                }
+        } finally {
+            isResolvingAccountName = false
+        }
+    }
+
     LaunchedEffect(step) {
         if (step == IncomeStep.UPLOAD_STATEMENT && personalInfo.isNigeria && banks.isEmpty()) {
             loadBanks()
@@ -271,6 +322,8 @@ fun IncomeFlowNavigator(
             )
 
             IncomeStep.UPLOAD_STATEMENT -> UploadStatementScreen(
+                isResolvingAccountName = isResolvingAccountName,
+                accountNameError = accountNameError,
                 state = uploadState,
                 onStateChange = { uploadState = it },
                 isNigeria = personalInfo.isNigeria,

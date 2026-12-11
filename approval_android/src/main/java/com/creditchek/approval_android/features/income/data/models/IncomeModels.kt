@@ -50,6 +50,23 @@ data class BankLogo(
 )
 
 // ==========================================
+// Account name lookup (backend "resolve a bank account name" flow)
+// 1. bank picked from digitalassets/bank/get-all → its regular `code` (e.g. "044")
+// 2. GET recova/micro-deposit/bank-list (token: secret key) → match `code`, take `nip_code` (e.g. "000014")
+// 3. POST recova/consent/account/bank-name-enquiry (token: secret key) { bankCode: nip_code, accountNumber }
+//    `data` is the account name when it's a string; anything else means the lookup failed.
+// ==========================================
+data class NipBank(
+    val code: String?,
+    val nipCode: String?
+)
+
+data class NameEnquiryRequest(
+    @SerializedName("bankCode") val bankCode: String, // 6-digit NIP code, not the regular bank code
+    @SerializedName("accountNumber") val accountNumber: String
+)
+
+// ==========================================
 // POST income/pdf-upload  (multipart, token: public key)
 // ==========================================
 data class StatementUploadForm(

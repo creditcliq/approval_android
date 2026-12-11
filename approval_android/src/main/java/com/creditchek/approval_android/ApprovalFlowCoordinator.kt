@@ -36,8 +36,7 @@ fun ApprovalCoordinator(
     val repository = remember { IdentityRepository() }
 
     var isInitializing by remember { mutableStateOf(true) }
-//    var executionQueue by remember { mutableStateOf<List<ApprovalModule>>(emptyList()) }
-    var executionQueue = listOf(ApprovalModule.INCOME, ApprovalModule.CREDIT)
+    var executionQueue by remember { mutableStateOf<List<ApprovalModule>>(emptyList()) }
     var currentModuleIndex by remember { mutableIntStateOf(0) }
     var themeConfig by remember { mutableStateOf(DynamicThemeConfig()) }
     var errorMessage by remember { mutableStateOf<String?>(null) }

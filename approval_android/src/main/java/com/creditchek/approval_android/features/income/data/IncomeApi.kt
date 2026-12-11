@@ -3,6 +3,7 @@ package com.creditchek.approval_android.features.income.data
 import com.creditchek.approval_android.core.network.ApiConstants
 import com.creditchek.approval_android.features.income.data.models.BorrowerSubmitRequest
 import com.creditchek.approval_android.features.income.data.models.BorrowerSubmitResponse
+import com.creditchek.approval_android.features.income.data.models.NameEnquiryRequest
 import com.creditchek.approval_android.features.income.data.models.StatementUploadResponse
 import com.google.gson.JsonElement
 import okhttp3.MultipartBody
@@ -30,6 +31,19 @@ interface IncomeApi {
     suspend fun getBanks(
         @Url url: String
     ): JsonElement
+
+    /** Bank code → NIP code list (token: secret key). Only `code` and `nip_code` are used. */
+    @GET(ApiConstants.RECOVA_BANK_LIST)
+    suspend fun getNipBanks(
+        @Header("token") secretKey: String
+    ): Response<JsonElement>
+
+    /** { bankCode: <6-digit NIP code>, accountNumber } → `data` is the account name. */
+    @POST(ApiConstants.BANK_NAME_ENQUIRY)
+    suspend fun bankNameEnquiry(
+        @Header("token") secretKey: String,
+        @Body request: NameEnquiryRequest
+    ): Response<JsonElement>
 
     @Multipart
     @POST(ApiConstants.INCOME_PDF_UPLOAD)
